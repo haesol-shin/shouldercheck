@@ -4,6 +4,10 @@ Characters are counted, not bytes or words: Korean text takes three bytes per ch
 whitespace-separated words undercount CJK.
 """
 
+from collections.abc import Iterator
+
+from shouldercheck.records import sections
+from shouldercheck.records.config import SizeOpts
 from shouldercheck.records.corpus import Corpus, Doc
 from shouldercheck.records.findings import Finding
 from shouldercheck.records.markdown import split_lines
@@ -45,6 +49,23 @@ def _longest_line(doc: Doc, corpus: Corpus, primary: str) -> list[Finding]:
     return [Finding("size", primary, doc.path, message, lengths.index(longest) + 1, "line-length")]
 
 
+def _line_items(doc: Doc, opts: SizeOpts) -> Iterator[tuple[int, str]]:
+    if opts.line_sections is None:
+        yield from enumerate(split_lines(doc.text), 1)
+        return
+    wanted = {heading for match, heading in opts.line_sections if match(doc.path)}
+    if not wanted:
+        return
+    bom = doc.text.startswith("\ufeff")
+    lines = split_lines(doc.text.removeprefix("\ufeff"))
+    headings = sections.headings(lines) if bom else doc.parsed.headings
+    stop = 0
+    for span in sections.find_sections(headings, len(lines), wanted):
+        for i in range(max(stop, span.start), span.end):
+            yield i + 1, lines[i]
+        stop = max(stop, span.end)
+
+
 def _long_lines(doc: Doc, corpus: Corpus, primary: str) -> list[Finding]:
     limit = corpus.cfg.size.line_chars
     return [
@@ -56,7 +77,7 @@ def _long_lines(doc: Doc, corpus: Corpus, primary: str) -> list[Finding]:
             n,
             "line-chars",
         )
-        for n, line in enumerate(split_lines(doc.text), 1)
+        for n, line in _line_items(doc, corpus.cfg.size)
         if len(line) > limit
     ]
 

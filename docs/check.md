@@ -62,6 +62,16 @@ Globs match relative POSIX paths. `*` stays inside one folder, `**` crosses fold
 
 `[size]`: `warn_chars` (default `30000`), `high_chars` (`50000`), `max_line_chars` (`2000`), `line_chars` (off), `map_budget_chars` (`24000`), `maps` and `exclude` (globs).
 
+`[size] line_sections` optionally restricts `line_chars`:
+
+```toml
+[size]
+line_chars = 450
+line_sections = ["projects/*.md#NOW", "projects/*.md#NEXT"]
+```
+
+Each entry is a relative path glob followed by `#` and the heading text, using the [pack section matching and boundaries](pack.md#selectors). `.` path components are ignored, so `./projects/*.md` and `projects/*.md` match the same files. The check counts characters on the source lines (including trailing spaces but not a leading UTF-8 BOM), starting at the heading line. It checks every matching section, skips files with no match and reports overlapping lines only once. Omit `line_sections` to check every line; an empty list checks none. This option does not affect other size limits and has no effect without `line_chars`.
+
 `[stale]`: `match` (globs), `days` (default `14`), `field` (default `updated`).
 
 `[checks]` sets the severity of a check's main findings (`error`, `warn`, `candidate`) or turns it `off`. On without input: `dead-link`, `dead-anchor`, `alias-dup`. `orphan` and `missing-field` are on but find nothing without `[orphans] scope` or `[[fields.rules]]`. `size`, `dup-content` and `stale` are opt-in.

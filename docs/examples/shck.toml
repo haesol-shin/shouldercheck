@@ -43,6 +43,7 @@ warn_chars = 30000
 high_chars = 50000
 max_line_chars = 2000
 line_chars = 450
+line_sections = ["projects/*.md#NOW", "projects/*.md#NEXT"]
 maps = ["index.md"]
 map_budget_chars = 24000
 exclude = ["**/sources/**"]
