@@ -11,6 +11,7 @@ from shouldercheck.records.config import load_config
 from tests.memory.conftest import load
 
 EXAMPLE = Path(__file__).parents[2] / "docs" / "examples" / "shck.toml"
+VECTORS = json.loads(Path(__file__).with_name("section_vectors.json").read_text(encoding="utf-8"))
 NOTES = """---
 title: Notes
 ---
@@ -175,6 +176,49 @@ def test_no_selectors_anywhere_is_an_error(tree, capsys):
     root = tree({"a.md": "# A\n"})
     assert main(["pack", "--root", str(root)]) == 2
     assert "no selectors" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("vector", VECTORS, ids=[v["name"] for v in VECTORS])
+def test_section_vector(tmp_path, vector):
+    selector = vector["selector"]
+    path = tmp_path / selector.partition("#")[0]
+    path.write_bytes(vector["file_text"].encode("utf-8"))
+    cfg = load(tmp_path)
+    if "error" in vector:
+        with pytest.raises(PackError) as error:
+            pick(cfg, selector)
+        assert vector["error"] in str(error.value)
+        return
+    piece = pick(cfg, selector)
+    assert (piece.text, piece.sha256, piece.chars) == (
+        vector["text"],
+        vector["sha256"],
+        len(vector["text"]),
+    )
+
+
+@pytest.mark.parametrize("format_args", [[], ["--json"]], ids=["text", "json"])
+def test_unreadable_selector_blocks_all_output(tree, capsys, format_args):
+    root = tree({"first.md": "# First\n", "last.md": "# Last\n"})
+    (root / "broken.md").write_bytes(b"# Broken\n\xff\n")
+    argv = ["pack", "first.md", "broken.md", "last.md", "--root", str(root), *format_args]
+    assert main(argv) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "'broken.md': cannot read the file as UTF-8" in output.err
+
+
+def test_invalid_path_in_profile_blocks_all_output(tree, capsys):
+    root = tree(
+        {
+            "first.md": "# First\n",
+            "shck.toml": '[resume]\nselectors = ["first.md", "bad\\u0000.md"]\n',
+        }
+    )
+    assert main(["pack", "--root", str(root)]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert r"selector 'bad\x00.md': invalid file path" in output.err
 
 
 def test_cap_stops_instead_of_truncating(tree, capsys):

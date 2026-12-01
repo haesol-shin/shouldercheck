@@ -1,0 +1,104 @@
+[
+  {
+    "name": "utf-8-bom",
+    "file_text": "\ufeff## Title\n\ubcf8\ubb38\n",
+    "selector": "note.md#Title",
+    "text": "## Title\n\ubcf8\ubb38",
+    "sha256": "0429d24c7edac3ec3319adec1178aae07158aa9942d6ef1a8bfd93eb820a1bd7"
+  },
+  {
+    "name": "crlf",
+    "file_text": "## Title\r\n\r\nbody\r\n## End\r\n",
+    "selector": "note.md#Title",
+    "text": "## Title\n\nbody",
+    "sha256": "b32c90f606efc221004ec4abb61c6375ae7e0c547122286ca4f6bc7893d69b5d"
+  },
+  {
+    "name": "lone-cr",
+    "file_text": "## Title\r\r\nbody\r## End\r",
+    "selector": "note.md#Title",
+    "text": "## Title\n\nbody",
+    "sha256": "b32c90f606efc221004ec4abb61c6375ae7e0c547122286ca4f6bc7893d69b5d"
+  },
+  {
+    "name": "trailing-whitespace",
+    "file_text": "## Title  \nline  \nend \t\u00a0\u3000",
+    "selector": "note.md#Title",
+    "text": "## Title  \nline  \nend",
+    "sha256": "ae39d36aef87b1f7f4b17888aa38d2de9964a1a9910468ee18b966be94036e03"
+  },
+  {
+    "name": "trailing-blank-lines",
+    "file_text": "## Title\nbody\n \t\n\n## End\n",
+    "selector": "note.md#Title",
+    "text": "## Title\nbody",
+    "sha256": "ec80c8486913ceb1889d50758f28f0d84d2d959e0a9a8770dbaad9bda63583df"
+  },
+  {
+    "name": "nested-levels",
+    "file_text": "## Title\n### Child\nbody\n## Peer\nignored\n",
+    "selector": "note.md#Title",
+    "text": "## Title\n### Child\nbody",
+    "sha256": "3d1a5b60c3bac31c6ede23b69401d38cdf2d2465df518a2876403a186c88f00b"
+  },
+  {
+    "name": "higher-ending",
+    "file_text": "### Title\nbody\n# Root\n",
+    "selector": "note.md#Title",
+    "text": "### Title\nbody",
+    "sha256": "c1ad36a83dc67e7e38cbc67000c0016aeae81b4e533d4a70495df1d6a58ed496"
+  },
+  {
+    "name": "fenced-heading",
+    "file_text": "## Title\n```md\n# Title\n```\nbody\n# End\n",
+    "selector": "note.md#Title",
+    "text": "## Title\n```md\n# Title\n```\nbody",
+    "sha256": "5c3fbc0679144293772d93f3dd93bb72b13d07fd4342b9d73bf272f5bc590d96"
+  },
+  {
+    "name": "quoted-fence-stays-open",
+    "file_text": "# Start\n> ````md\n> example\n> ```\n## Next\nhidden\n",
+    "selector": "note.md#Next",
+    "error": "no heading matches"
+  },
+  {
+    "name": "quoted-fence-closes-outside-quote",
+    "file_text": "> > ~~~md\n# Hidden\n~~~~\n# Recover\nkept\n",
+    "selector": "note.md#Recover",
+    "text": "# Recover\nkept",
+    "sha256": "ce34074d58970769cefd3b3b3eae650d43f49e51c0ebb9996ba574509fd40c73"
+  },
+  {
+    "name": "unclosed-front-matter-is-body",
+    "file_text": "--- \n# Recover\nkept\n",
+    "selector": "note.md#Recover",
+    "text": "# Recover\nkept",
+    "sha256": "ce34074d58970769cefd3b3b3eae650d43f49e51c0ebb9996ba574509fd40c73"
+  },
+  {
+    "name": "two-matches",
+    "file_text": "## Title\n\n## Title draft\n",
+    "selector": "note.md#Title",
+    "error": "2 headings match (lines 1, 3)"
+  },
+  {
+    "name": "no-match",
+    "file_text": "## Titles\n## title\n## Title\tdraft\n~~~md\n## Title\n~~~",
+    "selector": "note.md#Title",
+    "error": "no heading matches"
+  },
+  {
+    "name": "front-matter",
+    "file_text": "---\n## Title\n...\n## Title(draft) ##\nbody\n",
+    "selector": "note.md#Title",
+    "text": "## Title(draft) ##\nbody",
+    "sha256": "16f1c21ca32e5ffc48ebf99550541f2dc30202789255bab41a12c7e55a0deaeb"
+  },
+  {
+    "name": "whole-file",
+    "file_text": "\ufeff---\r\ntitle: Note\r---\r\n\r\nbody\r\n",
+    "selector": "note.md",
+    "text": "---\ntitle: Note\n---\n\nbody",
+    "sha256": "b7c89e254408a6a80865c31c8b7129399f8f87903c22c70caad162b1ff2ee80d"
+  }
+]

@@ -2,10 +2,11 @@
 
 import tomllib
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from shouldercheck.records.findings import SEVERITIES
 from shouldercheck.records.globs import Globs
+from shouldercheck.records.sections import SectionError, split_selector
 
 CONFIG_NAMES = ("shck.toml", ".shck.toml")
 CHECK_NAMES = (
@@ -31,7 +32,7 @@ DEFAULT_CHECKS = {
 }
 FIELD_RULE_KEYS = {"match", "folder_any", "require", "values", "body_lines", "body_lines_max"}
 SIZE_KEYS = {"warn_chars", "high_chars", "max_line_chars", "map_budget_chars", "maps", "exclude"}
-SIZE_KEYS |= {"line_chars"}
+SIZE_KEYS |= {"line_chars", "line_sections"}
 ORPHAN_KEYS = {"scope", "catalog", "exempt", "exempt_names", "unit", "folder_depth", "grace_days"}
 LINK_STYLES = ("markdown", "wiki", "backtick")
 DEFAULT_LINKS = ("markdown", "wiki")
@@ -99,6 +100,7 @@ class SizeOpts:
     maps: Globs
     exclude: Globs
     line_chars: int | None = None
+    line_sections: tuple[tuple[Globs, str], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -312,6 +314,21 @@ def _orphans(data: dict, where: str) -> OrphanOpts:
     )
 
 
+def _line_sections(table: dict, where: str) -> tuple[tuple[Globs, str], ...] | None:
+    if "line_sections" not in table:
+        return None
+    rules = []
+    for selector in _strings(table, "line_sections", (), where):
+        try:
+            path, heading = split_selector(selector)
+            if heading is None:
+                raise SectionError("expected path#heading")
+            rules.append((Globs([PurePosixPath(path).as_posix()]), heading))
+        except (SectionError, ValueError) as exc:
+            raise ConfigError(f"{where}: [size] line_sections entry {selector!r}: {exc}") from exc
+    return tuple(rules)
+
+
 def _size(data: dict, where: str) -> SizeOpts:
     table = _table(data, "size", SIZE_KEYS, where)
     return SizeOpts(
@@ -324,6 +341,7 @@ def _size(data: dict, where: str) -> SizeOpts:
         line_chars=(
             _integer(table, "line_chars", 1, 1, "size", where) if "line_chars" in table else None
         ),
+        line_sections=_line_sections(table, where),
     )
 
 

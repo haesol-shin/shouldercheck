@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from shouldercheck.records import markdown
+from shouldercheck.records import markdown, sections
 from shouldercheck.records.config import Config
 
 LANGUAGE = "md"
@@ -28,21 +28,16 @@ class Piece:
     sha256: str
 
 
-def _split(selector: str) -> tuple[str, str | None]:
-    path, mark, heading = selector.partition("#")
-    path, heading = path.strip(), heading.strip()
-    if not path or (mark and not heading):
-        raise PackError(f"selector {selector!r}: expected path or path#heading")
-    return path, heading if mark else None
-
-
 def _file(cfg: Config, selector: str, rel: str) -> Path:
-    root = cfg.root.resolve()
-    target = (root / rel).resolve()
-    if not target.is_relative_to(root):
-        raise PackError(f"selector {selector!r}: path leaves the record base")
-    if not target.is_file():
-        raise PackError(f"selector {selector!r}: no such file")
+    try:
+        root = cfg.root.resolve()
+        target = (root / rel).resolve()
+        if not target.is_relative_to(root):
+            raise PackError(f"selector {selector!r}: path leaves the record base")
+        if not target.is_file():
+            raise PackError(f"selector {selector!r}: no such file")
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise PackError(f"selector {selector!r}: invalid file path ({exc})") from exc
     return target
 
 
@@ -54,37 +49,15 @@ def _lines(target: Path, selector: str) -> list[str]:
     return markdown.split_lines(raw)
 
 
-def _matches(title: str, wanted: str) -> bool:
-    return title == wanted or title.startswith((wanted + " ", wanted + "("))
-
-
-def _section(lines: list[str], wanted: str, selector: str) -> list[str]:
-    """From the heading line to the line before the next heading of the same or a higher level."""
-    headings = [
-        heading
-        for number, text in markdown.prose_lines(lines, markdown.body_start(lines))
-        for heading in markdown.find_headings(text, number)
-    ]
-    found = [heading for heading in headings if _matches(heading.text, wanted)]
-    if not found:
-        raise PackError(f"selector {selector!r}: no heading matches")
-    if len(found) > 1:
-        where = ", ".join(str(heading.line) for heading in found)
-        raise PackError(f"selector {selector!r}: {len(found)} headings match (lines {where})")
-    first = found[0]
-    end = next(
-        (h.line - 1 for h in headings if h.line > first.line and h.level <= first.level),
-        len(lines),
-    )
-    return lines[first.line - 1 : end]
-
-
 def pick(cfg: Config, selector: str) -> Piece:
-    rel, wanted = _split(selector)
-    lines = _lines(_file(cfg, selector, rel), selector)
-    if wanted is not None:
-        lines = _section(lines, wanted, selector)
-    # Trailing blank lines are not content: adding one must not change the receipt.
+    try:
+        rel, wanted = sections.split_selector(selector)
+        lines = _lines(_file(cfg, selector, rel), selector)
+        if wanted is not None:
+            lines = sections.section(lines, wanted)
+    except sections.SectionError as exc:
+        raise PackError(f"selector {selector!r}: {exc}") from exc
+    # Keep internal whitespace; only the end of the selected text is trimmed.
     text = "\n".join(lines).rstrip()
     return Piece(selector, text, len(text), hashlib.sha256(text.encode("utf-8")).hexdigest())
 

@@ -1,3 +1,6 @@
+import pytest
+
+from shouldercheck.records.config import ConfigError
 from tests.records.conftest import check, rows
 
 ON = '[checks]\nsize = "warn"\n'
@@ -87,3 +90,56 @@ def test_line_chars_respects_exclude(tree):
     root = tree({"sources/p.md": "x" * 300 + "\n"})
     toml = '[size]\nline_chars = 100\nexclude = ["sources/**"]\n' + ON
     assert check(root, toml).findings == []
+
+
+def test_line_sections_checks_only_matching_globs_and_sections(tree):
+    long = "x" * 101
+    root = tree(
+        {
+            "projects/a.md": (
+                f"---\n# NOW\n---\n# Overview\n{long}\n## NOW(draft)\n{long}\n"
+                f"```\n# Other\n{long}\n```\n### Details\n{long}\n## NEXT\n{long}\n"
+                f"## NEXT later\n{long}\n# Archive\n{long}\n## NOWHERE\n{long}\n"
+            ),
+            "projects/b.md": f"\ufeff# NEXT\r{'x' * 100} \r# Archive\r{long}\r",
+            "projects/c.md": f"# Overview\n{long}\n",
+            "projects/nested/d.md": f"# NOW\n{long}\n",
+            "other.md": f"# NEXT\n{long}\n",
+        }
+    )
+    toml = (
+        '[size]\nline_chars = 100\nline_sections = ["projects/*.md#NOW", '
+        '"projects/*.md#NEXT", "projects/a.md#Details"]\n' + ON
+    )
+    assert long_lines(root, toml) == [
+        ("warn", "projects/a.md", 7, "line-chars"),
+        ("warn", "projects/a.md", 10, "line-chars"),
+        ("warn", "projects/a.md", 13, "line-chars"),
+        ("warn", "projects/a.md", 15, "line-chars"),
+        ("warn", "projects/a.md", 17, "line-chars"),
+        ("warn", "projects/b.md", 2, "line-chars"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    ["projects/a.md", "./projects/a.md", "projects/./*.md"],
+)
+def test_line_sections_accepts_dot_path_components(tree, pattern):
+    text = "# NOW\n" + "x" * 101 + "\n"
+    root = tree({"projects/a.md": text, "projects/nested/a.md": text})
+    toml = f'[size]\nline_chars = 100\nline_sections = ["{pattern}#NOW"]\n' + ON
+    assert long_lines(root, toml) == [("warn", "projects/a.md", 2, "line-chars")]
+
+
+def test_empty_line_sections_filters_lines_but_not_document_size(tree):
+    root = tree({"a.md": "x" * 300})
+    toml = "[size]\nline_chars = 100\nline_sections = []\nhigh_chars = 200\n" + ON
+    assert long_lines(root, toml) == [("warn", "a.md", None, "chars")]
+
+
+@pytest.mark.parametrize("value", ['"a.md#NOW"', '["a.md"]', '["a.md#"]', '["#NOW"]'])
+def test_line_sections_rejects_malformed_selectors(tree, value):
+    root = tree({"a.md": "# NOW\n"})
+    with pytest.raises(ConfigError, match="line_sections"):
+        check(root, f"[size]\nline_chars = 100\nline_sections = {value}\n" + ON)
