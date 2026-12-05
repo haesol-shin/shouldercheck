@@ -9,6 +9,7 @@ from shouldercheck.records.checks import (
     dup_content,
     missing_field,
     orphan,
+    redirect,
     selectors,
     size,
     stale,
@@ -26,4 +27,5 @@ CHECKS: dict[str, Callable[[Corpus], list[Finding]]] = {
     "dup-content": dup_content.run,
     "stale": stale.run,
     "selectors": selectors.run,
+    "redirect": redirect.run,
 }

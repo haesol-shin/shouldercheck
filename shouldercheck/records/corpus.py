@@ -8,6 +8,7 @@ from urllib.parse import unquote
 from shouldercheck.records import anchors, markdown
 from shouldercheck.records.config import Config
 from shouldercheck.records.frozen import read_manifests
+from shouldercheck.records.redirects import Redirects, load_redirects
 from shouldercheck.records.scan import Scan
 
 SCHEME = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]+:|//|[A-Za-z]:[\\/])")
@@ -73,6 +74,21 @@ class Corpus:
         self._titles: dict[str, list[str]] | None = None
         self._ids: dict[str, set[str]] = {}
         self._refs: dict[str, list[Ref]] = {}
+        self._moves: Redirects | None = None
+
+    @property
+    def moves(self) -> Redirects:
+        """The moved-path tables under the root, read on first use."""
+        if self._moves is None:
+            self._moves = load_redirects(self.cfg, self.scan)
+        return self._moves
+
+    def moved(self, doc_path: str, target: str) -> str | None:
+        """The existing path a missing link target moved to, through the moved-path tables."""
+        resolution = self.resolve(doc_path, target)
+        if resolution.kind != "missing" or not resolution.path:
+            return None
+        return self.moves.resolve(resolution.path)
 
     def resolve(self, doc_path: str, target: str) -> Resolution:
         """Resolve a link target relative to the file's own folder; no root fallback."""

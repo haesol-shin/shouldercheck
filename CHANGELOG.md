@@ -25,3 +25,4 @@ All notable changes to shouldercheck are documented here. The format is based on
 - `[size] line_sections` restricts `line_chars` to named Markdown sections. `shck pack` documents the shared section and receipt contract without changing existing receipts.
 - `shck pack` reports invalid file paths as selector errors without printing partial output.
 - `shck check` reports a `[resume]` selector or `[size] line_sections` entry that reads no section or several (`selectors`, on at `error`), and names a `README` or `index` file by its folder when comparing aliases with file names.
+- `moved.tsv` tables map old paths to the paths they moved to: `shck check` reports a link to a moved path as a `candidate` with `moved: <new path>` and an unusable row as `redirect`, and `shck find` shows the new path for an old-path query or link.

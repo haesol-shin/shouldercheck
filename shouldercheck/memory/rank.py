@@ -74,7 +74,7 @@ class Ranker:
         docs = self.store.docs()
         for doc_id, score in scores.items():
             doc = docs[doc_id]
-            by_tier[doc.tier].append(self._ranked(doc, score, names.get(doc_id, NO_NAME)))
+            by_tier[doc.tier].append(self.ranked(doc, score, names.get(doc_id, NO_NAME)))
         return {tier: self._order(tier, items) for tier, items in by_tier.items()}
 
     def _score(self, terms: list[str], wanted: set[str] | None) -> dict[int, float]:
@@ -110,7 +110,7 @@ class Ranker:
         kinds = self.store.exact_names(name for name in qnames if name)
         return {doc: kind for doc, kind in kinds.items() if doc in scores}
 
-    def _ranked(self, doc: DocRow, score: float, name_tier: int) -> Ranked:
+    def ranked(self, doc: DocRow, score: float, name_tier: int = NO_NAME) -> Ranked:
         if doc.tier != RECORDS:
             return Ranked(doc, score, False, (), NO_NAME)
         replaced = sorted(self._replacements().get(doc.path, ()))
