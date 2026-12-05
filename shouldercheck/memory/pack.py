@@ -28,34 +28,41 @@ class Piece:
     sha256: str
 
 
-def _file(cfg: Config, selector: str, rel: str) -> Path:
+def _file(cfg: Config, rel: str) -> Path:
     try:
         root = cfg.root.resolve()
         target = (root / rel).resolve()
         if not target.is_relative_to(root):
-            raise PackError(f"selector {selector!r}: path leaves the record base")
+            raise PackError("path leaves the record base")
         if not target.is_file():
-            raise PackError(f"selector {selector!r}: no such file")
+            raise PackError("no such file")
     except (OSError, ValueError, RuntimeError) as exc:
-        raise PackError(f"selector {selector!r}: invalid file path ({exc})") from exc
+        raise PackError(f"invalid file path ({exc})") from exc
     return target
 
 
-def _lines(target: Path, selector: str) -> list[str]:
+def _lines(target: Path) -> list[str]:
     try:
         raw = target.read_bytes().decode("utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
-        raise PackError(f"selector {selector!r}: cannot read the file as UTF-8 ({exc})") from exc
+        raise PackError(f"cannot read the file as UTF-8 ({exc})") from exc
     return markdown.split_lines(raw)
+
+
+def select(cfg: Config, selector: str) -> list[str]:
+    """The lines a selector names. The error gives the reason; callers name the selector."""
+    try:
+        rel, wanted = sections.split_selector(selector)
+        lines = _lines(_file(cfg, rel))
+        return lines if wanted is None else sections.section(lines, wanted)
+    except sections.SectionError as exc:
+        raise PackError(str(exc)) from exc
 
 
 def pick(cfg: Config, selector: str) -> Piece:
     try:
-        rel, wanted = sections.split_selector(selector)
-        lines = _lines(_file(cfg, selector, rel), selector)
-        if wanted is not None:
-            lines = sections.section(lines, wanted)
-    except sections.SectionError as exc:
+        lines = select(cfg, selector)
+    except PackError as exc:
         raise PackError(f"selector {selector!r}: {exc}") from exc
     # Keep internal whitespace; only the end of the selected text is trimmed.
     text = "\n".join(lines).rstrip()

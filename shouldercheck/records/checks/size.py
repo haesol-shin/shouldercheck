@@ -49,6 +49,14 @@ def _longest_line(doc: Doc, corpus: Corpus, primary: str) -> list[Finding]:
     return [Finding("size", primary, doc.path, message, lengths.index(longest) + 1, "line-length")]
 
 
+def section_spans(doc: Doc, wanted: set[str]) -> tuple[list[str], list[sections.Span]]:
+    """The document's lines without a BOM and the spans of the sections `wanted` names."""
+    bom = doc.text.startswith("\ufeff")
+    lines = split_lines(doc.text.removeprefix("\ufeff"))
+    headings = sections.headings(lines) if bom else doc.parsed.headings
+    return lines, sections.find_sections(headings, len(lines), wanted)
+
+
 def _line_items(doc: Doc, opts: SizeOpts) -> Iterator[tuple[int, str]]:
     if opts.line_sections is None:
         yield from enumerate(split_lines(doc.text), 1)
@@ -56,11 +64,9 @@ def _line_items(doc: Doc, opts: SizeOpts) -> Iterator[tuple[int, str]]:
     wanted = {heading for match, heading in opts.line_sections if match(doc.path)}
     if not wanted:
         return
-    bom = doc.text.startswith("\ufeff")
-    lines = split_lines(doc.text.removeprefix("\ufeff"))
-    headings = sections.headings(lines) if bom else doc.parsed.headings
+    lines, spans = section_spans(doc, wanted)
     stop = 0
-    for span in sections.find_sections(headings, len(lines), wanted):
+    for span in spans:
         for i in range(max(stop, span.start), span.end):
             yield i + 1, lines[i]
         stop = max(stop, span.end)

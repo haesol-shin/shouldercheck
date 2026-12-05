@@ -10,7 +10,7 @@ def test_documented_example_profile_loads_and_runs(tree):
     root = tree(
         {
             "projects/README.md": "# Projects\n",
-            "projects/a.md": "status: active\n[x](gone.md)\n",
+            "projects/a.md": "status: active\n[x](gone.md)\n\n## NOW\n\n## NEXT\n",
             "jobs/one/result.md": "no owner\n",
         }
     )

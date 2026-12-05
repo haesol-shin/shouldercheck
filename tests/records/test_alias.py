@@ -50,3 +50,33 @@ def test_aliases_as_a_comma_string_and_the_check_can_be_off(tree):
     root = tree({"a.md": fm("aliases: one, two"), "b.md": fm("aliases: [two]")})
     assert aliases(root) == [("error", "a.md", "two"), ("error", "b.md", "two")]
     assert aliases(root, '[checks]\nalias-dup = "off"\n') == []
+
+
+def test_project_readmes_are_named_by_their_folders_not_by_readme(tree):
+    root = tree(
+        {
+            "projects/alpha/README.md": "# Overview\n",
+            "projects/beta/README.md": "# Overview\n",
+            "projects/beta/index.md": "# Map\n",
+            "notes.md": fm("aliases: [readme, index]"),
+            "other.md": fm("aliases: [beta]"),
+        }
+    )
+    assert aliases(root) == [("candidate", "other.md", "beta")]
+
+
+def test_a_readme_beside_a_file_of_its_folder_name_is_still_reported(tree):
+    root = tree(
+        {
+            "alpha/README.md": fm("aliases: [alpha]"),
+            "alpha.md": "x",
+            "README.md": "# Top\n",
+            "top.md": fm("aliases: [readme]"),
+        }
+    )
+    found = [f for f in check(root).findings if f.check == "alias-dup"]
+    assert [(f.severity, f.path, f.target, f.message) for f in found] == [
+        ("candidate", "alpha/README.md", "alpha", "alias equals the title or stem of: alpha.md"),
+        # A README at the root has no folder to be named by and keeps its own stem.
+        ("candidate", "top.md", "readme", "alias equals the title or stem of: README.md"),
+    ]
