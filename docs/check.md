@@ -74,13 +74,13 @@ Each entry is a relative path glob followed by `#` and the heading text, using t
 
 `[stale]`: `match` (globs), `days` (default `14`), `field` (default `updated`).
 
-`[checks]` sets the severity of a check's main findings (`error`, `warn`, `candidate`) or turns it `off`. On without input: `dead-link`, `dead-anchor`, `alias-dup`. `selectors` is on at `error`, because a session that cannot load its `[resume]` selectors is broken; it finds nothing without `[resume] selectors` or `[size] line_sections`. `orphan` and `missing-field` are on but find nothing without `[orphans] scope` or `[[fields.rules]]`. `size`, `dup-content` and `stale` are opt-in.
+`[checks]` sets the severity of a check's main findings (`error`, `warn`, `candidate`) or turns it `off`. On without input: `dead-link`, `dead-anchor`, `alias-dup`. `selectors` is on at `error`, because a session that cannot load its `[resume]` selectors is broken; it finds nothing without `[resume] selectors` or `[size] line_sections`. `redirect` is on at `error`, because a moved-path table that cannot be used makes lookups miss; it finds nothing without a `moved.tsv`. `orphan` and `missing-field` are on but find nothing without `[orphans] scope` or `[[fields.rules]]`. `size`, `dup-content` and `stale` are opt-in.
 
 ## Checks
 
 | Check | Severity | Rule |
 |---|---|---|
-| `dead-link` | `error`; `candidate` for label-like targets | An inline link, `[[wiki]]` link or (with `backtick_dead`) backtick path whose target does not exist. A target is cut at `#`, percent-decoded and resolved from the file's own folder, with no fallback to the root. External schemes, drive paths and targets starting with `/` or `~` are skipped. A target with no `/`, no extension, or with spaces outside `<...>` is label-like: a parenthetical remark that parsed as a link. A wiki name that matches two files is a `candidate`, never guessed. The hint says `moved? <path>` for a unique file of the same name and `renamed? <path>` for a unique dated or versioned one. |
+| `dead-link` | `error`; `candidate` for label-like and moved targets | An inline link, `[[wiki]]` link or (with `backtick_dead`) backtick path whose target does not exist. A target is cut at `#`, percent-decoded and resolved from the file's own folder, with no fallback to the root. External schemes, drive paths and targets starting with `/` or `~` are skipped. A target with no `/`, no extension, or with spaces outside `<...>` is label-like: a parenthetical remark that parsed as a link. A wiki name that matches two files is a `candidate`, never guessed. An inline link whose target a [moved-path table](#moved-paths) moves to an existing path is a `candidate` with the hint `moved: <new path>`, so an active note can be rewritten later while a frozen note keeps its link (and is only counted). Otherwise the hint says `moved? <path>` for a unique file of the same name and `renamed? <path>` for a unique dated or versioned one. |
 | `dead-anchor` | `error` | A link with `#fragment` to a Markdown file in scope that has no such heading, under the `slug` rule. Block ids (`#^id`) are never flagged. |
 | `orphan` | `warn`; `candidate` when only a catalog links it | A file, or with `unit = "folder"` a folder (the first `folder_depth` folders of the path), with no inbound link from another file. Links from `catalog` files do not count as inbound. Frozen files count as link sources. Off until `[orphans] scope` is set. |
 | `missing-field` | `warn` | `[[fields.rules]]`: `match` globs need keys in each file; `folder_any` needs one file per folder with the key, only in folders holding a `when_present` file. Keys come from front matter, then (`body_lines = true`) from `key: value` lines in the first `body_lines_max` lines. A value is reduced to the text before the first space, `(` or `·` before it is compared with `values`. |
@@ -89,6 +89,19 @@ Each entry is a relative path glob followed by `#` and the heading text, using t
 | `dup-content` | as set in `[checks]` | Files over 200 bytes with identical bytes. The survivor is a human choice. |
 | `stale` | as set in `[checks]` | Files matching `[stale] match` whose date in `field` (default `updated`) is older than `days`. |
 | `selectors` | `error` | Each `[resume] selectors` entry is read with the [pack section code](pack.md#selectors): a missing file, a path outside the root, a heading that matches no section, or one that matches several (with their line numbers) is a finding on the selector's file, so `--paths` on that file lists it. Each `[size] line_sections` entry is a finding on its glob only when no file in scope (after `[size] exclude`) matches the glob, or no matching file has the section; one file without the section is fine. An invalid `[resume]` table is a finding on the profile. Rows name the profile key and the selector, never body text. |
+| `redirect` | `error` | A [moved-path table](#moved-paths) row that moves nothing: an unreadable table, a malformed row, a chain that comes back to a row it already used (`cycle: a -> b -> a`), a chain that ends at a path that does not exist (`target not found: <path>`), or an old path that two rows map to different targets (`conflicting targets: <a>, <b>`, on every such row). The finding is on the table file and line, with the old path as target. |
+
+## Moved paths
+
+When a finished folder moves (for example from `work/launch/` to `archive/launch/`), put a `moved.tsv` in its new location. Each line is an old path, a tab and the new path, both relative to the root. A path that ends in `/` is a folder: it moves every path under it, and must move to a folder. Blank lines and lines starting with `#` are ignored.
+
+```text
+# moved after the owner confirmed the project finished
+work/launch/	archive/launch/
+work/launch-notes.md	archive/launch/notes.md
+```
+
+shck reads every `moved.tsv` under the root, inside or outside `include`. A path is looked up as itself first, then by its longest moved folder, and the result is looked up again until no row moves it, so moves made at different times chain. The lookup refuses the path, and `redirect` reports the row, when the chain comes back to a row it already used, ends at a path that does not exist, or uses an old path that two rows map to different targets. `dead-link` and [`shck find`](find.md#moved-paths) use this one resolver, so a link diagnosis and a lookup always agree.
 
 ## Exceptions
 

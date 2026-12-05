@@ -19,10 +19,12 @@ CHECK_NAMES = (
     "dup-content",
     "stale",
     "selectors",
+    "redirect",
     "ignore-without-reason",
 )
-# On without input: dead-link, dead-anchor, alias-dup, selectors. Orphan and missing-field need a
-# scope or rules to find anything. Size, dup-content and stale are opt-in through [checks].
+# On without input: dead-link, dead-anchor, alias-dup, selectors, redirect. Orphan and
+# missing-field need a scope or rules to find anything. Size, dup-content and stale are opt-in
+# through [checks].
 DEFAULT_CHECKS = {
     "dead-link": "error",
     "dead-anchor": "error",
@@ -31,6 +33,8 @@ DEFAULT_CHECKS = {
     "alias-dup": "error",
     # A [resume] selector that reads nothing breaks the session that loads it.
     "selectors": "error",
+    # A moved-path table that cannot be used sends lookups and link checks astray.
+    "redirect": "error",
     "ignore-without-reason": "warn",
 }
 FIELD_RULE_KEYS = {"match", "folder_any", "require", "values", "body_lines", "body_lines_max"}

@@ -24,6 +24,14 @@ def _finding(corpus: Corpus, path: str, ref: Ref, primary: str) -> Finding | Non
         return None
     if ref.label_like:
         return Finding("dead-link", "candidate", path, "label-like target", ref.line, ref.target)
+    if ref.style == "markdown" and kind == "missing" and ref.resolution.path:
+        # Found again through a moved-path table: a note to rewrite later, not a broken link.
+        moved = corpus.moves.resolve(ref.resolution.path)
+        if moved:
+            hint = f"moved: {moved}"
+            return Finding(
+                "dead-link", "candidate", path, "target moved", ref.line, ref.target, hint
+            )
     hint = corpus.hint_for(ref.target) if ref.style == "markdown" else None
     return Finding("dead-link", primary, path, MESSAGES[kind], ref.line, ref.target, hint)
 

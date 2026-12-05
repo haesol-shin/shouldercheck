@@ -35,7 +35,7 @@ Text is NFC-normalised and lower-cased. Hangul, Han and Kana runs become charact
 
 ## Score and order
 
-BM25 (`k1` 1.2, `b` 0.75) over the weighted term counts, times `(matched terms / query terms) ^ coverage_power` (default 2). A document with score 0 never appears. A superseded document is multiplied by `superseded_factor` (0.6) and tagged, never dropped.
+BM25 (`k1` 1.2, `b` 0.75) over the weighted term counts, times `(matched terms / query terms) ^ coverage_power` (default 2). A document with score 0 never appears, except a moved record named by its old path (see [Moved paths](#moved-paths)). A superseded document is multiplied by `superseded_factor` (0.6) and tagged, never dropped.
 
 Order:
 
@@ -47,6 +47,14 @@ Order:
 From the index, without reading files: outgoing links with the relation word that stands before the link (`word:` or `**word**:`), incoming links from other records, and other documents that share an alias (never merged). At most `--neighbors` (default 8) per direction; titles are cut to 160 characters.
 
 A document is superseded when its front matter `status` is in `superseded_status`, when it has an outgoing link after a `superseded_by` word, or when another record links to it after a `supersedes` word.
+
+## Moved paths
+
+`shck find` reads the moved-path tables (`moved.tsv`, see [`shck check`](check.md#moved-paths)) with the same resolver as the `dead-link` check, so both agree on where a path went.
+
+- **Query.** When the whole query (for example `work/launch/plan.md`) is a path relative to the root that no longer exists and a table moves it, `moved` in JSON is `{"from": <query>, "to": <new path>}`, text starts with `moved: <query> -> <new path>`, and the record at the new path comes first, with score 0 when its own text does not match the query. Otherwise `moved` is `null`.
+- **Links.** An outgoing link whose target is gone but moved shows the new path and its title, with `"moved": true` and `"broken": false`; text adds `(moved from <target>)`.
+- A refused row (a cycle, a missing target, two tables that disagree) moves nothing; `shck check` reports it as `redirect`.
 
 ## Transcript tier
 
@@ -72,7 +80,7 @@ max_hits = 3
 Text: one block per hit. JSON (`schema_version` 1; fields only grow):
 
 ```json
-{"schema_version": 1, "query": "...", "caller": "omp",
+{"schema_version": 1, "query": "...", "caller": "omp", "moved": null,
  "index": {"state": "warm", "docs": 120, "ms": 41},
  "hits": [{"rank": 1, "tier": "records", "path": "...", "score": 12.34,
            "matched": ["alias", "title", "body"], "title": "...", "summary": "...",

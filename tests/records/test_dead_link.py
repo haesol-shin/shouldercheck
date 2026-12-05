@@ -74,3 +74,37 @@ def test_renamed_hint_for_a_dated_successor(tree):
 def test_links_to_files_outside_the_include_scope_still_exist(tree):
     root = tree({"n.md": "[a](pic.png) [b](.hidden/x.md)", "pic.png": "x", ".hidden/x.md": "x"})
     assert rows(check(root), "dead-link") == []
+
+
+def test_redirect_turns_a_moved_target_into_a_candidate_with_its_new_path(tree):
+    root = tree(
+        {
+            "notes/n.md": "[a](../work/p/plan.md#goal) [b](../work/p/gone.md) [c](../solo.md)",
+            "archive/p/moved.tsv": "work/p/\tarchive/p/\n",
+            "archive/p/plan.md": "# goal\n",
+        }
+    )
+    found = [f for f in check(root).findings if f.check == "dead-link"]
+    assert [(f.severity, f.target, f.message, f.hint) for f in found] == [
+        ("error", "../solo.md", "target not found", None),
+        ("error", "../work/p/gone.md", "target not found", None),
+        ("candidate", "../work/p/plan.md#goal", "target moved", "moved: archive/p/plan.md"),
+    ]
+
+
+def test_redirect_from_a_frozen_note_is_counted_not_listed(tree):
+    root = tree(
+        {
+            "chat/old.md": "[a](../work/plan.md)",
+            "archive/moved.tsv": "work/plan.md\tarchive/plan.md\n",
+            "archive/plan.md": "x",
+        }
+    )
+    report = check(root, 'frozen = ["chat/**"]\n')
+    assert rows(report, "dead-link") == []
+    assert report.frozen["dead-link"] == 1
+
+
+def test_redirect_refused_by_a_cycle_stays_an_error(tree):
+    root = tree({"n.md": "[a](old/a.md)", "t/moved.tsv": "old/a.md\tt/a.md\nt/a.md\told/a.md\n"})
+    assert rows(check(root), "dead-link") == [("error", "n.md", 1, "old/a.md")]

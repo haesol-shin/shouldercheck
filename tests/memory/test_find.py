@@ -3,6 +3,7 @@ import math
 
 from shouldercheck.cli import main
 from shouldercheck.memory.defaults import MARKER
+from shouldercheck.memory.find import render_text
 from tests.memory.conftest import find, paths
 
 
@@ -183,3 +184,37 @@ def test_a_substring_that_is_not_a_token_does_not_match(tree):
     hits = find(root, "pr").hits
     assert [h["path"] for h in hits] == ["b.md"]
     assert hits[0]["matched"] == ["body"]
+
+
+def test_redirect_query_by_an_old_path_finds_the_moved_record_first(tree):
+    root = tree(
+        {
+            "archive/launch/moved.tsv": "work/launch/\tarchive/launch/\n",
+            "archive/launch/plan.md": "# Rollout\n\nsteps\n",
+            "work/plan.md": "work plan launch plan\n",
+        }
+    )
+    result = find(root, "work/launch/plan.md")
+    assert result.moved == {"from": "work/launch/plan.md", "to": "archive/launch/plan.md"}
+    assert paths(result)[0] == "archive/launch/plan.md"
+    assert result.to_json()["moved"] == result.moved
+    assert render_text(result).startswith("moved: work/launch/plan.md -> archive/launch/plan.md\n")
+
+
+def test_redirect_shows_the_new_path_of_a_moved_outgoing_link(tree):
+    root = tree(
+        {
+            "a.md": "topic\n\nbasis: [old](work/plan.md) and [gone](work/none.md)\n",
+            "archive/moved.tsv": "work/plan.md\tarchive/plan.md\n",
+            "archive/plan.md": "# Plan title\n",
+        }
+    )
+    hit = find(root, "topic").hits[0]
+    got = [(o["path"], o["title"], o["broken"], o["moved"]) for o in hit["outgoing"]]
+    assert got == [("archive/plan.md", "Plan title", False, True), (None, "", True, False)]
+
+
+def test_redirect_query_without_a_table_entry_is_a_plain_search(tree):
+    root = tree({"work/plan.md": "plan\n"})
+    result = find(root, "old/plan.md")
+    assert result.moved is None and result.to_json()["moved"] is None

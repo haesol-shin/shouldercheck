@@ -27,6 +27,7 @@ from shouldercheck.memory.store import (
 )
 from shouldercheck.memory.tokens import Masker, tokenize
 from shouldercheck.records.config import Config
+from shouldercheck.records.corpus import Corpus
 from shouldercheck.records.scan import scan_tree
 
 SCOPES = ("records", "transcript", "all")
@@ -50,6 +51,8 @@ class Index:
     state: str
     build_ms: int
     docs: int = 0
+    # Resolves link targets and moved paths with the rules of `shck check`; live trees only.
+    links: Corpus | None = None
 
     def close(self) -> None:
         self.store.close()
@@ -65,12 +68,14 @@ class Result:
     total_hits: int = 0
     ms: int = 0
     caller: str | None = None
+    moved: dict | None = None
 
     def to_json(self) -> dict:
         return {
             "schema_version": 1,
             "query": self.query,
             "caller": self.caller,
+            "moved": self.moved,
             "index": {
                 "state": self.index.state,
                 "docs": self.index.docs,
@@ -106,7 +111,8 @@ def open_index(
         store.refresh(cfg, settings, scan, tier_of)
     ms = int((time.perf_counter() - start) * 1000)
     ranker = Ranker(store, settings)
-    return Index(cfg, settings, store, ranker, store.state, ms, ranker.count(RECORDS))
+    count = ranker.count(RECORDS)
+    return Index(cfg, settings, store, ranker, store.state, ms, count, Corpus(cfg, scan, {}))
 
 
 def _open_store(
@@ -159,6 +165,15 @@ def _search(
     ranked = index.ranker.rank(query, tiers)
     result = Result(query, index)
     records = [r for r in ranked.get(RECORDS, []) if r.doc.path not in skip_files]
+    moved = _moved_query(index, query)
+    if moved is not None:
+        clip = index.settings.masker.clip
+        result.moved = {
+            "from": clip(moved[0], keep_space=True),
+            "to": clip(moved[1], keep_space=True),
+        }
+        if moved[1] not in skip_files:
+            records = _pin(index, records, moved[1])
     result.total_hits = len(records)
     describer = _Describer(index, query, shown)
     for rank, item in enumerate(records[:limit], 1):
@@ -184,6 +199,25 @@ def _flat(
         for item in ranked.get(tier, [])
         if item.doc.path.split("#")[0] not in skip
     ]
+
+
+def _moved_query(index: Index, query: str) -> tuple[str, str] | None:
+    """(old, new) when the whole query is a missing path that a moved-path table moved."""
+    old = query.strip()
+    if index.links is None or not old.partition("#")[0]:
+        return None
+    new = index.links.moved("", old)
+    return (old, new) if new else None
+
+
+def _pin(index: Index, records: list[Ranked], path: str) -> list[Ranked]:
+    """The moved record first, even when its own text does not match the old path."""
+    pinned = [r for r in records if r.doc.path == path]
+    if not pinned:
+        docs = index.store.docs().values()
+        found = [d for d in docs if d.path == path and d.tier == RECORDS]
+        pinned = [index.ranker.ranked(doc, 0.0) for doc in found]
+    return pinned + [r for r in records if r.doc.path != path]
 
 
 def _scope_tiers(scope: str, index: Index) -> list[str]:
@@ -336,16 +370,25 @@ class _Describer:
 
     def _outgoing(self, rows: list[LinkRow]) -> list[dict]:
         mask = self.masker.clip
-        return [
-            {
-                "relation": row.relation or "link",
-                "path": mask(row.dst, keep_space=True) if row.dst else None,
-                "target": mask(row.target, keep_space=True),
-                "title": self._title(row.dst),
-                "broken": row.dst is None,
-            }
-            for row in rows[: self.neighbors]
-        ]
+        items = []
+        for row in rows[: self.neighbors]:
+            moved = self._moved(row) if row.dst is None else None
+            dst = row.dst or moved
+            items.append(
+                {
+                    "relation": row.relation or "link",
+                    "path": mask(dst, keep_space=True) if dst else None,
+                    "target": mask(row.target, keep_space=True),
+                    "title": self._title(dst),
+                    "broken": dst is None,
+                    "moved": moved is not None,
+                }
+            )
+        return items
+
+    def _moved(self, row: LinkRow) -> str | None:
+        links = self.index.links
+        return links.moved(row.path.split("#")[0], row.target) if links else None
 
     def _incoming(self, rows: list[LinkRow]) -> list[dict]:
         return [
@@ -359,9 +402,11 @@ class _Describer:
 
 
 def render_text(result: Result) -> str:
-    if not result.hits and not result.transcript:
-        return "no results\n"
     lines: list[str] = []
+    if result.moved:
+        lines.append(f"moved: {result.moved['from']} -> {result.moved['to']}")
+    if not result.hits and not result.transcript:
+        return "\n".join([*lines, "no results"]) + "\n"
     for hit in result.hits:
         lines += _block(hit)
     if result.transcript:
@@ -390,6 +435,8 @@ def _block(hit: dict) -> list[str]:
         lines.append("   same alias: " + ", ".join(hit["same_alias_as"]))
     for item in hit.get("outgoing", []):
         where = item["path"] or f"{item['target']} (broken)"
+        if item.get("moved"):
+            where += f" (moved from {item['target']})"
         title = f" - {item['title']}" if item["title"] else ""
         lines.append(f"   -> {item['relation']}: {where}{title}")
     more = hit.get("outgoing_total", 0) - len(hit.get("outgoing", []))
