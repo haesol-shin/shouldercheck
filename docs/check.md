@@ -74,7 +74,7 @@ Each entry is a relative path glob followed by `#` and the heading text, using t
 
 `[stale]`: `match` (globs), `days` (default `14`), `field` (default `updated`).
 
-`[checks]` sets the severity of a check's main findings (`error`, `warn`, `candidate`) or turns it `off`. On without input: `dead-link`, `dead-anchor`, `alias-dup`. `orphan` and `missing-field` are on but find nothing without `[orphans] scope` or `[[fields.rules]]`. `size`, `dup-content` and `stale` are opt-in.
+`[checks]` sets the severity of a check's main findings (`error`, `warn`, `candidate`) or turns it `off`. On without input: `dead-link`, `dead-anchor`, `alias-dup`. `selectors` is on at `error`, because a session that cannot load its `[resume]` selectors is broken; it finds nothing without `[resume] selectors` or `[size] line_sections`. `orphan` and `missing-field` are on but find nothing without `[orphans] scope` or `[[fields.rules]]`. `size`, `dup-content` and `stale` are opt-in.
 
 ## Checks
 
@@ -84,10 +84,11 @@ Each entry is a relative path glob followed by `#` and the heading text, using t
 | `dead-anchor` | `error` | A link with `#fragment` to a Markdown file in scope that has no such heading, under the `slug` rule. Block ids (`#^id`) are never flagged. |
 | `orphan` | `warn`; `candidate` when only a catalog links it | A file, or with `unit = "folder"` a folder (the first `folder_depth` folders of the path), with no inbound link from another file. Links from `catalog` files do not count as inbound. Frozen files count as link sources. Off until `[orphans] scope` is set. |
 | `missing-field` | `warn` | `[[fields.rules]]`: `match` globs need keys in each file; `folder_any` needs one file per folder with the key, only in folders holding a `when_present` file. Keys come from front matter, then (`body_lines = true`) from `key: value` lines in the first `body_lines_max` lines. A value is reduced to the text before the first space, `(` or `·` before it is compared with `values`. |
-| `alias-dup` | `error`; `candidate` for a title or file-name clash | The same front matter alias on two documents, after case folding and removal of spaces, `-`, `.`, `_` and `·`. Frozen files own no alias. |
+| `alias-dup` | `error`; `candidate` for a title or file-name clash | The same front matter alias on two documents, after case folding and removal of spaces, `-`, `.`, `_` and `·`. Frozen files own no alias. An alias equal to another document's title or file name is a `candidate`. A `README` or `index` file (any case) is named by its folder for this comparison, so each project folder may keep its own `README.md`; `a/README.md` is named `a` and still clashes with an alias `a` when `a.md` exists. |
 | `size` | `warn`; `candidate` | Characters (not bytes or words) over `warn_chars` (`candidate`) or `high_chars`; a line over `max_line_chars` (one row for the longest line of a file); with `line_chars` set, one row per line over `line_chars` with its line number and length, instead of the `max_line_chars` row (the fingerprint is per file, so a baseline mutes all long lines of a file); a `maps` file over `map_budget_chars` (`candidate`). `exclude` skips verbatim copies. |
 | `dup-content` | as set in `[checks]` | Files over 200 bytes with identical bytes. The survivor is a human choice. |
 | `stale` | as set in `[checks]` | Files matching `[stale] match` whose date in `field` (default `updated`) is older than `days`. |
+| `selectors` | `error` | Each `[resume] selectors` entry is read with the [pack section code](pack.md#selectors): a missing file, a path outside the root, a heading that matches no section, or one that matches several (with their line numbers) is a finding on the selector's file, so `--paths` on that file lists it. Each `[size] line_sections` entry is a finding on its glob only when no file in scope (after `[size] exclude`) matches the glob, or no matching file has the section; one file without the section is fine. An invalid `[resume]` table is a finding on the profile. Rows name the profile key and the selector, never body text. |
 
 ## Exceptions
 

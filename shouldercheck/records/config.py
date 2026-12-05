@@ -18,16 +18,19 @@ CHECK_NAMES = (
     "size",
     "dup-content",
     "stale",
+    "selectors",
     "ignore-without-reason",
 )
-# On without input: dead-link, dead-anchor, alias-dup. Orphan and missing-field need a scope or
-# rules to find anything. Size, dup-content and stale are opt-in through [checks].
+# On without input: dead-link, dead-anchor, alias-dup, selectors. Orphan and missing-field need a
+# scope or rules to find anything. Size, dup-content and stale are opt-in through [checks].
 DEFAULT_CHECKS = {
     "dead-link": "error",
     "dead-anchor": "error",
     "orphan": "warn",
     "missing-field": "warn",
     "alias-dup": "error",
+    # A [resume] selector that reads nothing breaks the session that loads it.
+    "selectors": "error",
     "ignore-without-reason": "warn",
 }
 FIELD_RULE_KEYS = {"match", "folder_any", "require", "values", "body_lines", "body_lines_max"}

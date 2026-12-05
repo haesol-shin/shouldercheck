@@ -24,3 +24,4 @@ All notable changes to shouldercheck are documented here. The format is based on
 - `shck check` can report every line over `[size] line_chars` (`size`, off by default) with its line number and length.
 - `[size] line_sections` restricts `line_chars` to named Markdown sections. `shck pack` documents the shared section and receipt contract without changing existing receipts.
 - `shck pack` reports invalid file paths as selector errors without printing partial output.
+- `shck check` reports a `[resume]` selector or `[size] line_sections` entry that reads no section or several (`selectors`, on at `error`), and names a `README` or `index` file by its folder when comparing aliases with file names.

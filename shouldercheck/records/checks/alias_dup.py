@@ -9,6 +9,7 @@ from shouldercheck.records.corpus import Corpus, Doc
 from shouldercheck.records.findings import Finding
 
 IGNORED_CHARS = re.compile(r"[\s\-._·]")
+FOLDER_NOTES = {"readme", "index"}
 
 
 def normalize(alias: str) -> str:
@@ -21,9 +22,16 @@ def _aliases(doc: Doc) -> list[str]:
     return [item.strip() for item in items if item.strip()]
 
 
+def _stem(path: str) -> str:
+    """A folder note (`README`, `index`) is named by its folder: one per project is normal."""
+    folder, name = posixpath.split(path)
+    stem = posixpath.splitext(name)[0]
+    return posixpath.basename(folder) if folder and stem.casefold() in FOLDER_NOTES else stem
+
+
 def _names(doc: Doc) -> set[str]:
     """Normalised stem and title: what another document's alias may collide with."""
-    names = {normalize(posixpath.splitext(posixpath.basename(doc.path))[0])}
+    names = {normalize(_stem(doc.path))}
     title = doc.parsed.front.get("title")
     if isinstance(title, str) and title:
         names.add(normalize(title))
