@@ -24,6 +24,13 @@ def _names(value: str) -> set[str]:
     return names
 
 
+def _positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be 1 or more: {value}")
+    return number
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="shck", description=__doc__)
     parser.add_argument("--version", action="version", version=f"shck {__version__}")
@@ -160,6 +167,13 @@ def _add_pack(sub: "argparse._SubParsersAction") -> None:
         help="path or path#heading (default: [resume] selectors)",
     )
     pack.add_argument("--json", action="store_true", help="print the same data as JSON")
+    pack.add_argument(
+        "--max-chars",
+        type=_positive,
+        metavar="N",
+        help="most characters printed (default: [resume] max_chars for the default list, "
+        "50000 for selectors given here)",
+    )
     _add_root_config(pack)
 
 
@@ -328,12 +342,20 @@ def _report(args: argparse.Namespace) -> int:
 def _pack(args: argparse.Namespace) -> int:
     from shouldercheck.memory.pack import PackError, pack, to_json
     from shouldercheck.memory.pack import render_text as render_pack_text
-    from shouldercheck.memory.settings import resume_settings
+    from shouldercheck.memory.settings import RESUME_MAX_CHARS, resume_settings
 
     try:
         cfg = load_config(args.config, args.root, Path.cwd())
         resume = resume_settings(cfg)
-        pieces = pack(cfg, tuple(args.selectors) or resume.selectors, resume.max_chars)
+        # [resume] max_chars keeps the session-start list small; it must not block a
+        # section someone asked for by name, so explicit selectors use the built-in cap.
+        if args.max_chars is not None:
+            limit, cap = args.max_chars, "--max-chars"
+        elif args.selectors:
+            limit, cap = RESUME_MAX_CHARS, "--max-chars"
+        else:
+            limit, cap = resume.max_chars, "[resume] max_chars or pass --max-chars"
+        pieces = pack(cfg, tuple(args.selectors) or resume.selectors, limit, cap)
     except (ConfigError, PackError) as exc:
         print(f"shck: {exc}", file=sys.stderr)
         return 2

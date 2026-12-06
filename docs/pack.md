@@ -3,7 +3,7 @@
 `shck pack` prints the sections of a record base that a session must read, then one receipt that proves which text was printed. A caller can run it at the start of a session so that what to read is decided by a list in the profile, not by the model.
 
 ```sh
-shck pack [SELECTOR...] [--json] [--root DIR] [--config FILE]
+shck pack [SELECTOR...] [--json] [--max-chars N] [--root DIR] [--config FILE]
 ```
 
 ## Guarantees
@@ -11,7 +11,8 @@ shck pack [SELECTOR...] [--json] [--root DIR] [--config FILE]
 - **Read-only.** It reads the named files and writes nothing.
 - **No model, no network.** Standard library only.
 - **Byte-identical.** The same files and selectors give the same output: stable order, no timestamps, so the output can sit in a cached prompt prefix.
-- **All or nothing.** If any selector fails or the total selected text is over `max_chars`, it writes no stdout and exits `2`.
+- **All or nothing.** If any selector fails or the total selected text is over the cap, it writes no stdout and exits `2`.
+- **One cap per request.** `[resume] max_chars` caps only the `[resume]` list, so it keeps the session-start text small without blocking a section asked for by name. Selectors on the command line use the built-in `50000`. `--max-chars N` replaces the cap for either list.
 - **Text as written.** Unlike `shck find`, it does not mask anything. The receipt hashes what is printed.
 
 ## Selectors
@@ -55,7 +56,7 @@ max_chars = 50000
 | Key | Default | Meaning |
 |---|---|---|
 | `selectors` | none | The list used when no selector is given on the command line. Selectors on the command line replace it. |
-| `max_chars` | `50000` | Most characters, summed over all selectors, that may be printed. |
+| `max_chars` | `50000` | Most characters, summed over the `selectors` of this table, that may be printed. It does not apply to selectors on the command line. |
 
 No selector on the command line and none in `[resume]` is an error.
 
@@ -90,4 +91,4 @@ receipt
 | Code | Meaning |
 |---|---|
 | `0` | Printed. |
-| `2` | Usage, config or selector error: unknown `[resume]` key, no selectors, a missing file, no or several matching headings, a path outside the root, text that is not UTF-8, or the `max_chars` cap. |
+| `2` | Usage, config or selector error: unknown `[resume]` key, no selectors, a missing file, no or several matching headings, a path outside the root, text that is not UTF-8, or the cap (`[resume] max_chars` or `--max-chars`). |
