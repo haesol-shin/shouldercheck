@@ -69,7 +69,10 @@ def pick(cfg: Config, selector: str) -> Piece:
     return Piece(selector, text, len(text), hashlib.sha256(text.encode("utf-8")).hexdigest())
 
 
-def pack(cfg: Config, selectors: tuple[str, ...], max_chars: int) -> list[Piece]:
+def pack(
+    cfg: Config, selectors: tuple[str, ...], max_chars: int, cap: str = "[resume] max_chars"
+) -> list[Piece]:
+    """Select every piece or none; `cap` names the setting the caller drew `max_chars` from."""
     if not selectors:
         raise PackError("no selectors: name some, or set `selectors` in [resume]")
     pieces = [pick(cfg, selector) for selector in selectors]
@@ -77,7 +80,7 @@ def pack(cfg: Config, selectors: tuple[str, ...], max_chars: int) -> list[Piece]
     if total > max_chars:
         raise PackError(
             f"{total} characters selected, over max_chars {max_chars}; "
-            "narrow the selectors or raise [resume] max_chars"
+            f"narrow the selectors or raise {cap}"
         )
     return pieces
 

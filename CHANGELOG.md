@@ -26,3 +26,4 @@ All notable changes to shouldercheck are documented here. The format is based on
 - `shck pack` reports invalid file paths as selector errors without printing partial output.
 - `shck check` reports a `[resume]` selector or `[size] line_sections` entry that reads no section or several (`selectors`, on at `error`), and names a `README` or `index` file by its folder when comparing aliases with file names.
 - `moved.tsv` tables map old paths to the paths they moved to: `shck check` reports a link to a moved path as a `candidate` with `moved: <new path>` and an unusable row as `redirect`, and `shck find` shows the new path for an old-path query or link.
+- `shck pack` applies `[resume] max_chars` only to the `[resume]` list; selectors on the command line use the built-in 50000 unless `--max-chars N` is given, so callers that relied on the profile cap for explicit selectors no longer get it.

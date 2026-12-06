@@ -222,14 +222,49 @@ def test_invalid_path_in_profile_blocks_all_output(tree, capsys):
 
 
 def test_cap_stops_instead_of_truncating(tree, capsys):
-    root = tree({"a.md": "x" * 60, "b.md": "y" * 60, "shck.toml": "[resume]\nmax_chars = 100\n"})
-    assert main(["pack", "a.md", "--root", str(root)]) == 0
+    root = tree({"a.md": "x" * 60, "b.md": "y" * 60})
+    assert main(["pack", "a.md", "--max-chars", "100", "--root", str(root)]) == 0
     capsys.readouterr()
-    assert main(["pack", "a.md", "b.md", "--root", str(root)]) == 2
+    assert main(["pack", "a.md", "b.md", "--max-chars", "100", "--root", str(root)]) == 2
     captured = capsys.readouterr()
     assert captured.out == "" and "120 characters selected, over max_chars 100" in captured.err
+    assert "raise --max-chars" in captured.err
     with pytest.raises(PackError, match="max_chars 100"):
         pack(load(root), ("a.md", "b.md"), 100)
+
+
+def test_resume_cap_bounds_only_the_resume_list(tree, capsys):
+    root = tree(
+        {
+            "a.md": "x" * 60,
+            "b.md": "y" * 60,
+            "shck.toml": '[resume]\nselectors = ["a.md", "b.md"]\nmax_chars = 100\n',
+        }
+    )
+    assert main(["pack", "--root", str(root)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "120 characters selected, over max_chars 100" in captured.err
+    assert "raise [resume] max_chars" in captured.err
+    assert main(["pack", "a.md", "b.md", "--root", str(root), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["total_chars"] == 120
+
+
+def test_explicit_selectors_keep_the_built_in_cap(tree, capsys):
+    root = tree({"a.md": "x" * 50_001, "shck.toml": "[resume]\nmax_chars = 100\n"})
+    assert main(["pack", "a.md", "--root", str(root)]) == 2
+    assert "over max_chars 50000" in capsys.readouterr().err
+    assert main(["pack", "a.md", "--max-chars", "50001", "--root", str(root)]) == 0
+
+
+def test_max_chars_option_replaces_the_resume_cap(tree, capsys):
+    root = tree(
+        {"a.md": "x" * 60, "shck.toml": '[resume]\nselectors = ["a.md"]\nmax_chars = 100\n'}
+    )
+    assert main(["pack", "--max-chars", "50", "--root", str(root)]) == 2
+    assert "over max_chars 50" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as exit_info:
+        main(["pack", "a.md", "--max-chars", "0", "--root", str(root)])
+    assert exit_info.value.code == 2
 
 
 def test_bad_resume_table_is_a_config_error(tree, capsys):
